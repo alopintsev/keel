@@ -1,8 +1,9 @@
 import { describe, expect, it, beforeEach, afterEach } from "vitest";
-import { mkdtempSync, mkdirSync, writeFileSync, rmSync, symlinkSync } from "node:fs";
+import { mkdtempSync, mkdirSync, readFileSync, writeFileSync, rmSync, symlinkSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { PluginManager, type PluginToolEvent } from "../../server/plugins.js";
+import { pluginStateFile } from "../../server/plugin-paths.js";
 import type { ServerMessage } from "../../server/protocol.js";
 
 let dir: string;
@@ -49,6 +50,14 @@ afterEach(async () => {
 });
 
 describe("PluginManager", () => {
+	it("finishes writing the activation marker before dispose resolves", async () => {
+		makePlugin("marker", ECHO_PLUGIN);
+		await mgr.ensureLoaded();
+		await mgr.dispose();
+		const marker = pluginStateFile(dir, "marker", ".pi-approved");
+		expect(JSON.parse(readFileSync(marker, "utf8"))).toMatchObject({ v: 1, perms: [] });
+	});
+
 	it("activate + onMessage routing with sender clientId", async () => {
 		makePlugin("echo", ECHO_PLUGIN);
 		const list = await mgr.ensureLoaded();
